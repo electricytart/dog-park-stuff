@@ -1,0 +1,2135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Gorilla Tag VR - Room 01: The Stump</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #111812;
+            font-family: 'Fredoka', sans-serif;
+        }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .mono-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .chunky-btn {
+            transition: transform 0.1s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.1s ease;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.45);
+        }
+        .chunky-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 rgba(0,0,0,0.45);
+        }
+        .chunky-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.45);
+        }
+        /* Crosshair pulse */
+        .crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 12px;
+            height: 12px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 20;
+        }
+        .crosshair::before, .crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.85);
+            border-radius: 2px;
+            box-shadow: 0 0 4px rgba(0,0,0,0.8);
+        }
+        .crosshair::before {
+            top: 5px; left: 0; width: 12px; height: 2px;
+        }
+        .crosshair::after {
+            top: 0; left: 5px; width: 2px; height: 12px;
+        }
+        /* Custom scrollbar for overlay panels if small screen */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+    </style>
+</head>
+<body class="text-stone-100">
+
+    <!-- WebGL Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Desktop Crosshair -->
+    <div id="crosshair" class="crosshair hidden"></div>
+
+    <!-- Top Status HUD (Visible in Desktop Mode) -->
+    <div id="desktop-hud" class="fixed top-4 left-4 right-4 flex flex-wrap justify-between items-start pointer-events-none z-20 gap-3 hidden">
+        <div class="bg-stone-900/85 backdrop-blur-md border-2 border-amber-700/60 rounded-2xl px-4 py-2.5 shadow-xl pointer-events-auto">
+            <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span class="font-bold text-amber-300 tracking-wide text-sm sm:text-base">ROOM 01: THE STUMP</span>
+            </div>
+            <div class="text-xs text-stone-300 mt-0.5 mono-font" id="speed-readout">SPEED: 0.0 m/s | GROUND: YES</div>
+        </div>
+
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="vr-hud-btn" class="chunky-btn bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-2xl border-2 border-emerald-300/40 text-sm flex items-center gap-2 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 10.5c0-1.657 1.343-3 3-3h13.5c1.657 0 3 1.343 3 3v3.75c0 1.657-1.343 3-3 3h-3.379a1.5 1.5 0 01-1.06-.44l-1.301-1.301a1.5 1.5 0 00-2.12 0l-1.301 1.301a1.5 1.5 0 01-1.06.44H5.25c-1.657 0-3-1.343-3-3V10.5z"/><circle cx="7.5" cy="12" r="1.5"/><circle cx="16.5" cy="12" r="1.5"/></svg>
+                <span>ENTER VR</span>
+            </button>
+            <button id="open-menu-btn" class="chunky-btn bg-stone-800 hover:bg-stone-700 text-amber-200 font-bold px-3.5 py-2.5 rounded-2xl border-2 border-stone-600 text-sm cursor-pointer">
+                CONTROLS / GEAR
+            </button>
+        </div>
+    </div>
+
+    <!-- Bottom Desktop Controls Hint Bar -->
+    <div id="desktop-controls-bar" class="fixed bottom-4 left-1/2 -translate-x-1/2 bg-stone-900/85 backdrop-blur-md border border-stone-700/80 rounded-2xl px-4 py-2 text-xs sm:text-sm text-stone-200 flex flex-wrap justify-center items-center gap-x-4 gap-y-1 shadow-2xl pointer-events-none z-20 hidden w-[94%] max-w-3xl">
+        <span><strong class="text-amber-400">Click Screen</strong> Lock Mouse</span>
+        <span><strong class="text-amber-400">WASD</strong> Lean/Walk</span>
+        <span><strong class="text-emerald-400">L-Click / Q</strong> Left Slap</span>
+        <span><strong class="text-emerald-400">R-Click / E</strong> Right Slap</span>
+        <span><strong class="text-sky-400">SPACE</strong> Two-Hand Launch</span>
+        <span><strong class="text-pink-400">F</strong> Interact Board</span>
+        <span><strong class="text-rose-400">R</strong> Reset Position</span>
+    </div>
+
+    <!-- Mobile Touch Controls (Visible on touch devices during play) -->
+    <div id="mobile-controls" class="fixed inset-0 pointer-events-none z-20 hidden">
+        <!-- Left & Right Hand Slap Buttons -->
+        <button id="mob-left-slap" class="pointer-events-auto fixed bottom-6 left-5 w-20 h-20 rounded-full bg-amber-600/80 active:bg-amber-400 border-4 border-amber-200/70 shadow-xl flex flex-col items-center justify-center text-white font-bold text-xs">
+            <span>LEFT</span>
+            <span>SLAP</span>
+        </button>
+        <button id="mob-right-slap" class="pointer-events-auto fixed bottom-6 right-5 w-20 h-20 rounded-full bg-amber-600/80 active:bg-amber-400 border-4 border-amber-200/70 shadow-xl flex flex-col items-center justify-center text-white font-bold text-xs">
+            <span>RIGHT</span>
+            <span>SLAP</span>
+        </button>
+        <button id="mob-jump-slap" class="pointer-events-auto fixed bottom-28 right-6 w-16 h-16 rounded-full bg-emerald-600/85 active:bg-emerald-400 border-2 border-emerald-200/70 shadow-xl flex items-center justify-center text-white font-bold text-xs">
+            JUMP
+        </button>
+        <button id="mob-forward" class="pointer-events-auto fixed bottom-28 left-6 w-16 h-16 rounded-full bg-sky-600/85 active:bg-sky-400 border-2 border-sky-200/70 shadow-xl flex items-center justify-center text-white font-bold text-xs">
+            FWD
+        </button>
+    </div>
+
+    <!-- Main Menu / Welcome Modal Overlay -->
+    <div id="welcome-modal" class="fixed inset-0 bg-stone-950/80 backdrop-blur-md flex items-center justify-center p-4 z-30">
+        <div class="bg-gradient-to-b from-stone-800 to-stone-900 border-4 border-amber-700/80 rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl relative overflow-hidden max-h-[92vh] overflow-y-auto">
+            <!-- Decorative top bar -->
+            <div class="flex items-center justify-between mb-3">
+                <span class="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-3 py-1 rounded-full text-xs font-bold mono-font">ALPHA v0.1 • SINGLE ROOM</span>
+                <span id="vr-support-badge" class="bg-stone-700 text-stone-300 px-3 py-1 rounded-full text-xs font-bold mono-font">CHECKING XR...</span>
+            </div>
+
+            <h1 class="text-3xl sm:text-4xl font-bold text-amber-300 tracking-tight drop-shadow">
+                MONKE STUMP VR
+            </h1>
+            <p class="text-stone-300 text-sm sm:text-base mt-2 leading-relaxed">
+                Authentic hand-propelled Gorilla locomotion inside <strong class="text-amber-200">Room 01: The Stump</strong>. Slap off wooden planks, bark walls, and ramps to launch yourself!
+            </p>
+
+            <!-- Primary Action Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mt-6">
+                <button id="start-vr-btn" class="chunky-btn bg-emerald-600 hover:bg-emerald-500 disabled:bg-stone-700 disabled:text-stone-400 disabled:cursor-not-allowed text-white font-bold py-4 px-5 rounded-2xl border-2 border-emerald-300/50 flex flex-col items-center justify-center cursor-pointer">
+                    <span class="text-lg flex items-center gap-2">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 10.5c0-1.657 1.343-3 3-3h13.5c1.657 0 3 1.343 3 3v3.75c0 1.657-1.343 3-3 3h-3.379a1.5 1.5 0 01-1.06-.44l-1.301-1.301a1.5 1.5 0 00-2.12 0l-1.301 1.301a1.5 1.5 0 01-1.06.44H5.25c-1.657 0-3-1.343-3-3V10.5z"/><circle cx="7.5" cy="12" r="1.5"/><circle cx="16.5" cy="12" r="1.5"/></svg>
+                        ENTER VR (WebXR)
+                    </span>
+                    <span id="vr-btn-sub" class="text-xs font-normal text-emerald-100 mt-0.5">Quest / PCVR Headset</span>
+                </button>
+
+                <button id="start-desktop-btn" class="chunky-btn bg-amber-600 hover:bg-amber-500 text-white font-bold py-4 px-5 rounded-2xl border-2 border-amber-300/50 flex flex-col items-center justify-center cursor-pointer">
+                    <span class="text-lg">PLAY DESKTOP SIM</span>
+                    <span class="text-xs font-normal text-amber-100 mt-0.5">Mouse + Keyboard Hand Physics</span>
+                </button>
+            </div>
+
+            <!-- Quick Cosmetic Customizer inside Modal as well as In-World Board -->
+            <div class="mt-6 bg-stone-950/60 border border-stone-700/80 rounded-2xl p-4">
+                <div class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-2.5">Fur Color & Hat (Also Interactive on Stump Wall!)</div>
+                <div class="flex flex-wrap gap-2 mb-3" id="modal-color-swatches"></div>
+                <div class="flex flex-wrap gap-2" id="modal-hat-buttons"></div>
+            </div>
+
+            <!-- How Locomotion Works -->
+            <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-stone-300 bg-stone-900/90 p-3.5 rounded-2xl border border-stone-700/50">
+                <div>
+                    <div class="font-bold text-emerald-400 mb-1">VR Controls</div>
+                    <ul class="space-y-1 list-disc list-inside">
+                        <li>Slap ground/walls with controllers to push off</li>
+                        <li>No joystick walk — pure arm momentum!</li>
+                        <li>Touch 3D wall buttons to change fur/hat</li>
+                    </ul>
+                </div>
+                <div>
+                    <div class="font-bold text-amber-400 mb-1">Desktop Simulator</div>
+                    <ul class="space-y-1 list-disc list-inside">
+                        <li><strong>L-Click / R-Click</strong>: Slap left/right hand</li>
+                        <li><strong>Look down + Slap</strong>: Launch upward!</li>
+                        <li><strong>Look at wall + Slap</strong>: Wall climb/bounce!</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Subtle Toast Notification -->
+    <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 bg-stone-900/95 border-2 border-amber-500 text-amber-200 px-4 py-2 rounded-xl font-bold text-sm shadow-2xl opacity-0 transition-opacity duration-200 pointer-events-none z-40">
+        Updated!
+    </div>
+
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+    /**
+     * GORILLA TAG FAN GAME - ROOM 01: THE STUMP (10X REALISTIC UPGRADE)
+     * Features:
+     * - Procedural PBR-style Canvas Texture Sets (Diffuse Map, Bump Map, Roughness Map)
+     *   for ancient fissured tree bark, damp mossy forest floor, weathered timber planks,
+     *   brushed metal/glass terminal hardware, and micro-fur/skin shading
+     * - Volumetric-style sunbeams/god-rays, warm forest bounce lighting, PCFSoftShadowMap,
+     *   and floating canopy pollen/dust motes
+     * - Surface-specific Web Audio foley (deep bark thuds, hollow wood knocks, mossy slaps,
+     *   metallic computer clicks, and subtle forest canopy ambience + velocity wind)
+     * - Full WebXR VR controller impulse physics + Desktop Simulator (WASD, Mouse Look,
+     *   L/R Click or Q/E slap, Space launch, F interact, R reset) + 3D Stump props/mirror/board
+     */
+
+    // ==========================================
+    // 1. PROCEDURAL WEB AUDIO ENGINE (FOLEY + AMBIENCE)
+    // ==========================================
+    class SoundEngine {
+        constructor() {
+            this.ctx = null;
+            this.windGain = null;
+            this.windFilter = null;
+            this.ambienceGain = null;
+            this.initialized = false;
+        }
+
+        init() {
+            if (this.initialized) {
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+                return;
+            }
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioCtx();
+                this.setupWindLoop();
+                this.setupCanopyAmbience();
+                this.initialized = true;
+            } catch (e) {
+                console.warn('Web Audio unavailable:', e);
+            }
+        }
+
+        setupWindLoop() {
+            if (!this.ctx) return;
+            // Generate 3 seconds of filtered noise buffer for velocity wind rush
+            const bufferSize = this.ctx.sampleRate * 3;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            let lastOut = 0;
+            for (let i = 0; i < bufferSize; i++) {
+                const white = Math.random() * 2 - 1;
+                // Pink-ish smoothing for natural air rush
+                data[i] = (lastOut + 0.08 * white) / 1.08;
+                lastOut = data[i];
+                data[i] *= 2.8;
+            }
+
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+            noise.loop = true;
+
+            this.windFilter = this.ctx.createBiquadFilter();
+            this.windFilter.type = 'bandpass';
+            this.windFilter.frequency.value = 300;
+            this.windFilter.Q.value = 1.6;
+
+            this.windGain = this.ctx.createGain();
+            this.windGain.gain.value = 0.0;
+
+            noise.connect(this.windFilter);
+            this.windFilter.connect(this.windGain);
+            this.windGain.connect(this.ctx.destination);
+            noise.start();
+        }
+
+        setupCanopyAmbience() {
+            if (!this.ctx) return;
+            // Subtle warm breeze & distant high-canopy rustle inside the Stump
+            const len = this.ctx.sampleRate * 4;
+            const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const ch = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) {
+                const env = 0.65 + 0.35 * Math.sin((i / len) * Math.PI * 2);
+                ch[i] = (Math.random() * 2 - 1) * env * 0.25;
+            }
+            const src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            src.loop = true;
+
+            const lp = this.ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.value = 540;
+
+            this.ambienceGain = this.ctx.createGain();
+            this.ambienceGain.gain.value = 0.045;
+
+            src.connect(lp);
+            lp.connect(this.ambienceGain);
+            this.ambienceGain.connect(this.ctx.destination);
+            src.start();
+        }
+
+        updateWind(speed) {
+            if (!this.initialized || !this.windGain) return;
+            const normalized = Math.max(0, Math.min(1, (speed - 3.2) / 13.5));
+            const targetGain = normalized * normalized * 0.25;
+            const targetFreq = 240 + normalized * 740;
+            const now = this.ctx.currentTime;
+            this.windGain.gain.setTargetAtTime(targetGain, now, 0.07);
+            this.windFilter.frequency.setTargetAtTime(targetFreq, now, 0.07);
+        }
+
+        playSlap(surfaceType = 'wood', intensity = 1.0) {
+            if (!this.initialized || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const vol = Math.max(0.14, Math.min(0.92, intensity * 0.72));
+
+            // 1. Body / Resonance Oscillator tailored by physical material
+            const osc = this.ctx.createOscillator();
+            const osc2 = this.ctx.createOscillator();
+            const oscGain = this.ctx.createGain();
+
+            if (surfaceType === 'wood') {
+                // Hollow timber plank knock + warm low body
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(178 + Math.random() * 26, now);
+                osc.frequency.exponentialRampToValueAtTime(54, now + 0.125);
+
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(360 + Math.random() * 45, now);
+                osc2.frequency.exponentialRampToValueAtTime(125, now + 0.06);
+            } else if (surfaceType === 'grass') {
+                // Damp mossy earth thud + soft organic squish
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(108 + Math.random() * 18, now);
+                osc.frequency.exponentialRampToValueAtTime(36, now + 0.13);
+
+                osc2.type = 'triangle';
+                osc2.frequency.setValueAtTime(195 + Math.random() * 25, now);
+                osc2.frequency.exponentialRampToValueAtTime(65, now + 0.07);
+            } else {
+                // Deep ancient bark thud + woody ridge snap
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(145 + Math.random() * 24, now);
+                osc.frequency.exponentialRampToValueAtTime(44, now + 0.14);
+
+                osc2.type = 'square';
+                osc2.frequency.setValueAtTime(245 + Math.random() * 35, now);
+                osc2.frequency.exponentialRampToValueAtTime(75, now + 0.055);
+            }
+
+            oscGain.gain.setValueAtTime(vol * 0.78, now);
+            oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+            osc.connect(oscGain);
+            osc2.connect(oscGain);
+            oscGain.connect(this.ctx.destination);
+            osc.start(now);
+            osc2.start(now);
+            osc.stop(now + 0.15);
+            osc2.stop(now + 0.15);
+
+            // 2. Palm-on-surface transient noise burst
+            const burstLen = Math.floor(this.ctx.sampleRate * 0.085);
+            const nBuf = this.ctx.createBuffer(1, burstLen, this.ctx.sampleRate);
+            const ch = nBuf.getChannelData(0);
+            const decayRate = surfaceType === 'grass' ? 0.48 : 0.32;
+            for (let i = 0; i < burstLen; i++) {
+                ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (burstLen * decayRate));
+            }
+            const nSrc = this.ctx.createBufferSource();
+            nSrc.buffer = nBuf;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            if (surfaceType === 'grass') {
+                filter.frequency.value = 1050;
+                filter.Q.value = 0.9;
+            } else if (surfaceType === 'wood') {
+                filter.frequency.value = 920;
+                filter.Q.value = 1.4;
+            } else {
+                filter.frequency.value = 1280;
+                filter.Q.value = 1.1;
+            }
+
+            const nGain = this.ctx.createGain();
+            nGain.gain.setValueAtTime(vol * 0.9, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+
+            nSrc.connect(filter);
+            filter.connect(nGain);
+            nGain.connect(this.ctx.destination);
+            nSrc.start(now);
+        }
+
+        playButtonClick() {
+            if (!this.initialized || !this.ctx) return;
+            const now = this.ctx.currentTime;
+
+            // Crisp tactile mechanical/metallic switch click + harmonic ping
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(680, now);
+            osc.frequency.exponentialRampToValueAtTime(1040, now + 0.055);
+            gain.gain.setValueAtTime(0.28, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.07);
+
+            // Micro metallic transient tick
+            const tickLen = Math.floor(this.ctx.sampleRate * 0.018);
+            const tBuf = this.ctx.createBuffer(1, tickLen, this.ctx.sampleRate);
+            const tCh = tBuf.getChannelData(0);
+            for (let i = 0; i < tickLen; i++) {
+                tCh[i] = (Math.random() * 2 - 1) * Math.exp(-i / (tickLen * 0.25));
+            }
+            const tSrc = this.ctx.createBufferSource();
+            tSrc.buffer = tBuf;
+            const hp = this.ctx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.value = 2400;
+            const tGain = this.ctx.createGain();
+            tGain.gain.setValueAtTime(0.22, now);
+            tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
+            tSrc.connect(hp);
+            hp.connect(tGain);
+            tGain.connect(this.ctx.destination);
+            tSrc.start(now);
+        }
+
+        playResetWhoosh() {
+            if (!this.initialized || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.exponentialRampToValueAtTime(440, now + 0.18);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.2);
+        }
+    }
+
+    const soundEngine = new SoundEngine();
+
+    // ==========================================
+    // 2. PROCEDURAL PBR-STYLE CANVAS TEXTURE SETS
+    // ==========================================
+    // Deterministic pseudo-random helper so diffuse, bump, and roughness maps align cleanly
+    function seededNoise(x, y, seed = 1337) {
+        const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
+        return n - Math.floor(n);
+    }
+
+    function createWoodPBRSet(baseHex, grainHex, planks = 6, seed = 101) {
+        const size = 512;
+        const diffCanvas = document.createElement('canvas');
+        const bumpCanvas = document.createElement('canvas');
+        const roughCanvas = document.createElement('canvas');
+        diffCanvas.width = bumpCanvas.width = roughCanvas.width = size;
+        diffCanvas.height = bumpCanvas.height = roughCanvas.height = size;
+
+        const dCtx = diffCanvas.getContext('2d');
+        const bCtx = bumpCanvas.getContext('2d');
+        const rCtx = roughCanvas.getContext('2d');
+
+        dCtx.fillStyle = baseHex;
+        dCtx.fillRect(0, 0, size, size);
+
+        // Neutral mid-height bump & medium-high wood roughness (~195/255 = 0.76)
+        bCtx.fillStyle = '#808080';
+        bCtx.fillRect(0, 0, size, size);
+        rCtx.fillStyle = '#c8c8c8';
+        rCtx.fillRect(0, 0, size, size);
+
+        const plankH = size / planks;
+        for (let p = 0; p < planks; p++) {
+            const y0 = p * plankH;
+            const toneShift = (seededNoise(p, 1, seed) - 0.5) * 0.08;
+            dCtx.fillStyle = toneShift >= 0
+                ? `rgba(255, 240, 210, ${toneShift})`
+                : `rgba(15, 10, 5, ${-toneShift})`;
+            dCtx.fillRect(0, y0, size, plankH);
+
+            // Bump slight height variation per plank
+            const bVal = Math.floor(128 + toneShift * 140);
+            bCtx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
+            bCtx.fillRect(0, y0, size, plankH);
+
+            // Wood grain fibers across diffuse & bump
+            for (let g = 0; g < 22; g++) {
+                const gy = y0 + seededNoise(p, g, seed + 17) * plankH;
+                const amp = 4 + seededNoise(g, p, seed + 31) * 7;
+                dCtx.strokeStyle = grainHex;
+                dCtx.globalAlpha = 0.35 + seededNoise(p, g, seed + 43) * 0.35;
+                dCtx.lineWidth = 1.5 + seededNoise(g, g, seed) * 2.2;
+
+                bCtx.strokeStyle = 'rgba(70,70,70,0.45)';
+                bCtx.lineWidth = 2;
+
+                rCtx.strokeStyle = 'rgba(225,225,225,0.35)';
+                rCtx.lineWidth = 2;
+
+                [dCtx, bCtx, rCtx].forEach(ctx => {
+                    ctx.beginPath();
+                    ctx.moveTo(0, gy);
+                    ctx.bezierCurveTo(
+                        size * 0.33, gy + (seededNoise(g, 2, seed) - 0.5) * amp * 2,
+                        size * 0.66, gy + (seededNoise(g, 3, seed) - 0.5) * amp * 2,
+                        size, gy
+                    );
+                    ctx.stroke();
+                });
+            }
+            dCtx.globalAlpha = 1.0;
+
+            // Nail heads near plank ends
+            for (const nx of [24, size - 24]) {
+                for (const ny of [y0 + 12, y0 + plankH - 12]) {
+                    dCtx.fillStyle = '#2d2620';
+                    dCtx.beginPath();
+                    dCtx.arc(nx, ny, 3.2, 0, Math.PI * 2);
+                    dCtx.fill();
+
+                    bCtx.fillStyle = '#303030';
+                    bCtx.beginPath();
+                    bCtx.arc(nx, ny, 3.5, 0, Math.PI * 2);
+                    bCtx.fill();
+
+                    rCtx.fillStyle = '#686868';
+                    rCtx.beginPath();
+                    rCtx.arc(nx, ny, 3.5, 0, Math.PI * 2);
+                    rCtx.fill();
+                }
+            }
+
+            // Deep plank groove seam
+            dCtx.fillStyle = 'rgba(16, 9, 4, 0.78)';
+            dCtx.fillRect(0, y0, size, 3.5);
+            bCtx.fillStyle = '#181818';
+            bCtx.fillRect(0, y0, size, 4);
+            rCtx.fillStyle = '#f0f0f0';
+            rCtx.fillRect(0, y0, size, 4);
+        }
+
+        // Fine timber grain micro-speckle
+        for (let s = 0; s < 1400; s++) {
+            const sx = seededNoise(s, 1, seed + 99) * size;
+            const sy = seededNoise(s, 2, seed + 99) * size;
+            dCtx.fillStyle = s % 2 === 0 ? 'rgba(255,245,220,0.04)' : 'rgba(10,5,2,0.06)';
+            dCtx.fillRect(sx, sy, 3, 1.5);
+        }
+
+        const map = new THREE.CanvasTexture(diffCanvas);
+        const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+        const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+        [map, bumpMap, roughnessMap].forEach(t => {
+            t.wrapS = THREE.RepeatWrapping;
+            t.wrapT = THREE.RepeatWrapping;
+        });
+        return { map, bumpMap, roughnessMap };
+    }
+
+    function createBarkPBRSet() {
+        const size = 512;
+        const diffCanvas = document.createElement('canvas');
+        const bumpCanvas = document.createElement('canvas');
+        const roughCanvas = document.createElement('canvas');
+        diffCanvas.width = bumpCanvas.width = roughCanvas.width = size;
+        diffCanvas.height = bumpCanvas.height = roughCanvas.height = size;
+
+        const dCtx = diffCanvas.getContext('2d');
+        const bCtx = bumpCanvas.getContext('2d');
+        const rCtx = roughCanvas.getContext('2d');
+
+        dCtx.fillStyle = '#3b2415';
+        dCtx.fillRect(0, 0, size, size);
+        bCtx.fillStyle = '#757575';
+        bCtx.fillRect(0, 0, size, size);
+        rCtx.fillStyle = '#dcdcdc';
+        rCtx.fillRect(0, 0, size, size);
+
+        // Deep vertical ancient bark fissures & raised ridges
+        for (let i = 0; i < 320; i++) {
+            const x = seededNoise(i, 1, 505) * size;
+            const y = seededNoise(i, 2, 505) * size;
+            const w = 3 + seededNoise(i, 3, 505) * 15;
+            const h = 45 + seededNoise(i, 4, 505) * 155;
+            const isCrevice = seededNoise(i, 5, 505) > 0.42;
+
+            dCtx.fillStyle = isCrevice ? '#1e1109' : '#573822';
+            dCtx.fillRect(x, y, w, h);
+
+            bCtx.fillStyle = isCrevice ? '#1c1c1c' : '#d8d8d8';
+            bCtx.fillRect(x, y, w, h);
+
+            rCtx.fillStyle = isCrevice ? '#f5f5f5' : '#c4c4c4';
+            rCtx.fillRect(x, y, w, h);
+        }
+
+        // Damp moss patches clinging to bark crevices
+        for (let m = 0; m < 28; m++) {
+            const mx = seededNoise(m, 8, 707) * size;
+            const my = seededNoise(m, 9, 707) * size;
+            const mr = 14 + seededNoise(m, 10, 707) * 34;
+
+            const grad = dCtx.createRadialGradient(mx, my, 2, mx, my, mr);
+            grad.addColorStop(0, 'rgba(58, 102, 42, 0.48)');
+            grad.addColorStop(1, 'rgba(58, 102, 42, 0)');
+            dCtx.fillStyle = grad;
+            dCtx.beginPath();
+            dCtx.arc(mx, my, mr, 0, Math.PI * 2);
+            dCtx.fill();
+
+            // Moss is slightly smoother/damper in roughness map
+            rCtx.fillStyle = 'rgba(145, 145, 145, 0.35)';
+            rCtx.beginPath();
+            rCtx.arc(mx, my, mr * 0.8, 0, Math.PI * 2);
+            rCtx.fill();
+        }
+
+        const map = new THREE.CanvasTexture(diffCanvas);
+        const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+        const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+        [map, bumpMap, roughnessMap].forEach(t => {
+            t.wrapS = THREE.RepeatWrapping;
+            t.wrapT = THREE.RepeatWrapping;
+            t.repeat.set(7, 3);
+        });
+        return { map, bumpMap, roughnessMap };
+    }
+
+    function createMossFloorPBRSet() {
+        const size = 512;
+        const diffCanvas = document.createElement('canvas');
+        const bumpCanvas = document.createElement('canvas');
+        const roughCanvas = document.createElement('canvas');
+        diffCanvas.width = bumpCanvas.width = roughCanvas.width = size;
+        diffCanvas.height = bumpCanvas.height = roughCanvas.height = size;
+
+        const dCtx = diffCanvas.getContext('2d');
+        const bCtx = bumpCanvas.getContext('2d');
+        const rCtx = roughCanvas.getContext('2d');
+
+        dCtx.fillStyle = '#325429';
+        dCtx.fillRect(0, 0, size, size);
+        bCtx.fillStyle = '#707070';
+        bCtx.fillRect(0, 0, size, size);
+        rCtx.fillStyle = '#bebebe';
+        rCtx.fillRect(0, 0, size, size);
+
+        // Rich moss clumps & damp soil pockets
+        for (let i = 0; i < 2400; i++) {
+            const x = seededNoise(i, 1, 909) * size;
+            const y = seededNoise(i, 2, 909) * size;
+            const r = 1.5 + seededNoise(i, 3, 909) * 4.5;
+            const mode = seededNoise(i, 4, 909);
+
+            if (mode > 0.55) {
+                dCtx.fillStyle = '#477538';
+                bCtx.fillStyle = '#b8b8b8';
+                rCtx.fillStyle = '#b0b0b0';
+            } else if (mode > 0.18) {
+                dCtx.fillStyle = '#25401e';
+                bCtx.fillStyle = '#484848';
+                rCtx.fillStyle = '#dcdcdc';
+            } else {
+                // Fallen twigs / leaf litter
+                dCtx.fillStyle = '#5c3c24';
+                bCtx.fillStyle = '#9c9c9c';
+                rCtx.fillStyle = '#cfcfcf';
+            }
+
+            dCtx.beginPath();
+            dCtx.arc(x, y, r, 0, Math.PI * 2);
+            dCtx.fill();
+
+            bCtx.beginPath();
+            bCtx.arc(x, y, r, 0, Math.PI * 2);
+            bCtx.fill();
+
+            rCtx.beginPath();
+            rCtx.arc(x, y, r, 0, Math.PI * 2);
+            rCtx.fill();
+        }
+
+        const map = new THREE.CanvasTexture(diffCanvas);
+        const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+        const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+        [map, bumpMap, roughnessMap].forEach(t => {
+            t.wrapS = THREE.RepeatWrapping;
+            t.wrapT = THREE.RepeatWrapping;
+            t.repeat.set(7, 7);
+        });
+        return { map, bumpMap, roughnessMap };
+    }
+
+    function createFurMicroBumpMap() {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#787878';
+        ctx.fillRect(0, 0, size, size);
+
+        for (let i = 0; i < 1600; i++) {
+            const x = seededNoise(i, 1, 303) * size;
+            const y = seededNoise(i, 2, 303) * size;
+            ctx.strokeStyle = i % 2 === 0 ? 'rgba(220,220,220,0.45)' : 'rgba(40,40,40,0.45)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + (seededNoise(i, 3, 303) - 0.5) * 6, y + 6 + seededNoise(i, 4, 303) * 6);
+            ctx.stroke();
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(3, 3);
+        return tex;
+    }
+
+    // ==========================================
+    // 3. GAME STATE & COSMETIC CONFIGURATION
+    // ==========================================
+    const FUR_COLORS = [
+        { name: 'Charcoal', hex: '#262629' },
+        { name: 'Chestnut', hex: '#6e3b23' },
+        { name: 'Moss Green', hex: '#376e37' },
+        { name: 'Sky Blue', hex: '#2f74b5' },
+        { name: 'Banana Gold', hex: '#d9a420' },
+        { name: 'Coral Pink', hex: '#cf4c6c' },
+        { name: 'Arctic White', hex: '#dfe4ea' },
+        { name: 'Grape', hex: '#6d3fa8' }
+    ];
+
+    const HATS = [
+        { id: 'none', name: 'No Hat' },
+        { id: 'tophat', name: 'Top Hat' },
+        { id: 'party', name: 'Party Cone' },
+        { id: 'crown', name: 'Gold Crown' },
+        { id: 'propeller', name: 'Propeller Cap' }
+    ];
+
+    const state = {
+        furColor: FUR_COLORS[2].hex, // Classic Gorilla green default
+        hat: 'tophat',
+        isVR: false,
+        desktopActive: false,
+        pointerLocked: false,
+        yaw: 0,
+        pitch: -0.12,
+        keys: {},
+        // Physics player body (represents torso/center of mass)
+        playerPos: new THREE.Vector3(0, 1.35, 3.8),
+        playerVel: new THREE.Vector3(0, 0, 0),
+        playerRadius: 0.42,
+        playerEyeHeight: 1.48,
+        grounded: false,
+        // Hand tracking state
+        leftHand: {
+            worldPos: new THREE.Vector3(),
+            prevWorldPos: new THREE.Vector3(),
+            vel: new THREE.Vector3(),
+            slapAnim: 0,
+            contactCooldown: 0,
+            touching: false
+        },
+        rightHand: {
+            worldPos: new THREE.Vector3(),
+            prevWorldPos: new THREE.Vector3(),
+            vel: new THREE.Vector3(),
+            slapAnim: 0,
+            contactCooldown: 0,
+            touching: false
+        }
+    };
+
+    // ==========================================
+    // 4. THREE.JS SCENE, RENDERER & LIGHTING
+    // ==========================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.xr.enabled = true;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#19291e');
+    scene.fog = new THREE.FogExp2('#19291e', 0.02);
+
+    // Player Rig (Moved by physics; holds Camera in Desktop and XR Camera/Controllers in VR)
+    const playerRig = new THREE.Group();
+    playerRig.position.copy(state.playerPos);
+    scene.add(playerRig);
+
+    const camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, 0.08, 100);
+    camera.position.set(0, state.playerEyeHeight, 0);
+    playerRig.add(camera);
+
+    // Rich Forest Stump Lighting (Canopy light, Warm Bounce light, Dynamic Sun Shadow, Lantern)
+    const hemiLight = new THREE.HemisphereLight('#d9f5cc', '#3b2413', 0.92);
+    scene.add(hemiLight);
+
+    // Warm upward bounce light from mossy floor & sunlit timber planks
+    const bounceLight = new THREE.PointLight('#9ab868', 0.55, 18);
+    bounceLight.position.set(0, 0.8, 0);
+    scene.add(bounceLight);
+
+    const sunLight = new THREE.DirectionalLight('#fff0c2', 1.55);
+    sunLight.position.set(4.5, 16.5, 3.5);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.bias = -0.0004;
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 36;
+    const d = 13;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    scene.add(sunLight);
+
+    // Cozy warm lantern point light inside The Stump
+    const stumpLamp = new THREE.PointLight('#ffaa44', 1.35, 16);
+    stumpLamp.position.set(-4.5, 4.2, -3.5);
+    stumpLamp.castShadow = false;
+    scene.add(stumpLamp);
+
+    // Floating Pollen & Canopy Dust Motes
+    let pollenPoints = null;
+    let pollenBasePositions = null;
+    function buildPollenParticles() {
+        const count = 260;
+        const positions = new Float32Array(count * 3);
+        pollenBasePositions = new Float32Array(count * 3);
+
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = Math.sqrt(Math.random()) * (STUMP_RADIUS - 0.8);
+            const x = Math.cos(angle) * radius;
+            const y = 0.4 + Math.random() * (STUMP_HEIGHT - 1.2);
+            const z = Math.sin(angle) * radius;
+
+            positions[i * 3] = pollenBasePositions[i * 3] = x;
+            positions[i * 3 + 1] = pollenBasePositions[i * 3 + 1] = y;
+            positions[i * 3 + 2] = pollenBasePositions[i * 3 + 2] = z;
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+        const mat = new THREE.PointsMaterial({
+            color: '#fff4bd',
+            size: 0.065,
+            transparent: true,
+            opacity: 0.55,
+            depthWrite: false
+        });
+
+        pollenPoints = new THREE.Points(geo, mat);
+        scene.add(pollenPoints);
+    }
+
+    // ==========================================
+    // 5. COLLISION WORLD GEOMETRY ("THE STUMP")
+    // ==========================================
+    const colliders = [];
+    const interactiveButtons = [];
+
+    const woodPBR = createWoodPBRSet('#7a4b2a', '#462610', 5, 101);
+    const darkWoodPBR = createWoodPBRSet('#543118', '#2d1809', 6, 202);
+    const barkPBR = createBarkPBRSet();
+    const mossPBR = createMossFloorPBRSet();
+    const furBumpTex = createFurMicroBumpMap();
+
+    const woodMat = new THREE.MeshStandardMaterial({
+        map: woodPBR.map,
+        bumpMap: woodPBR.bumpMap,
+        bumpScale: 0.025,
+        roughnessMap: woodPBR.roughnessMap,
+        roughness: 0.82,
+        metalness: 0.04
+    });
+
+    const darkWoodMat = new THREE.MeshStandardMaterial({
+        map: darkWoodPBR.map,
+        bumpMap: darkWoodPBR.bumpMap,
+        bumpScale: 0.03,
+        roughnessMap: darkWoodPBR.roughnessMap,
+        roughness: 0.86,
+        metalness: 0.05
+    });
+
+    const barkMat = new THREE.MeshStandardMaterial({
+        map: barkPBR.map,
+        bumpMap: barkPBR.bumpMap,
+        bumpScale: 0.055,
+        roughnessMap: barkPBR.roughnessMap,
+        roughness: 0.92,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+    });
+
+    const mossMat = new THREE.MeshStandardMaterial({
+        map: mossPBR.map,
+        bumpMap: mossPBR.bumpMap,
+        bumpScale: 0.04,
+        roughnessMap: mossPBR.roughnessMap,
+        roughness: 0.9,
+        metalness: 0.02
+    });
+
+    const STUMP_RADIUS = 10.5;
+    const STUMP_HEIGHT = 11.5;
+
+    function addBoxPlatform(w, h, d, x, y, z, rx = 0, ry = 0, rz = 0, mat = woodMat, surface = 'wood') {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, y, z);
+        mesh.rotation.set(rx, ry, rz);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+        mesh.updateMatrixWorld(true);
+
+        const invMatrix = new THREE.Matrix4().copy(mesh.matrixWorld).invert();
+        colliders.push({
+            mesh,
+            halfSize: new THREE.Vector3(w * 0.5, h * 0.5, d * 0.5),
+            invMatrix,
+            worldMatrix: mesh.matrixWorld.clone(),
+            surface
+        });
+        return mesh;
+    }
+
+    function buildStumpRoom() {
+        // 1. Main Mossy Forest Clearing Floor inside the Giant Tree Stump
+        const floorGeo = new THREE.CylinderGeometry(STUMP_RADIUS + 0.5, STUMP_RADIUS + 0.5, 1.0, 48);
+        const floorMesh = new THREE.Mesh(floorGeo, mossMat);
+        floorMesh.position.set(0, -0.5, 0);
+        floorMesh.receiveShadow = true;
+        scene.add(floorMesh);
+
+        // Wooden central deck planks + support beams
+        addBoxPlatform(6.5, 0.22, 6.5, 0, 0.11, 0, 0, 0.25, 0, woodMat, 'wood');
+        addBoxPlatform(6.2, 0.16, 0.35, 0, 0.05, 2.2, 0, 0.25, 0, darkWoodMat, 'wood');
+        addBoxPlatform(6.2, 0.16, 0.35, 0, 0.05, -2.2, 0, 0.25, 0, darkWoodMat, 'wood');
+
+        // 2. Giant Hollow Tree Stump Bark Walls (Cylinder interior)
+        const wallGeo = new THREE.CylinderGeometry(STUMP_RADIUS, STUMP_RADIUS + 0.4, STUMP_HEIGHT, 40, 1, true);
+        const wallMesh = new THREE.Mesh(wallGeo, barkMat);
+        wallMesh.position.set(0, STUMP_HEIGHT * 0.5, 0);
+        wallMesh.receiveShadow = true;
+        scene.add(wallMesh);
+
+        // Thick bark buttress ribs around the interior wall (great for wall-bouncing!)
+        for (let i = 0; i < 10; i++) {
+            const angle = (i / 10) * Math.PI * 2;
+            const rx = Math.cos(angle) * (STUMP_RADIUS - 0.35);
+            const rz = Math.sin(angle) * (STUMP_RADIUS - 0.35);
+            addBoxPlatform(1.1, STUMP_HEIGHT, 0.9, rx, STUMP_HEIGHT * 0.5, rz, 0, -angle, 0, darkWoodMat, 'bark');
+        }
+
+        // 3. Skylight Canopy Beams, Hanging Lantern & Volumetric Sunbeams overhead
+        const beamMat = new THREE.MeshStandardMaterial({
+            map: darkWoodPBR.map,
+            bumpMap: darkWoodPBR.bumpMap,
+            bumpScale: 0.03,
+            roughness: 0.88
+        });
+        for (let b = 0; b < 4; b++) {
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(STUMP_RADIUS * 2.05, 0.55, 0.65), beamMat);
+            beam.position.set(0, STUMP_HEIGHT - 0.3, 0);
+            beam.rotation.y = (b * Math.PI) / 4;
+            beam.castShadow = true;
+            scene.add(beam);
+        }
+
+        // Hanging Stump Lantern on a rope
+        const rope = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.025, 0.025, 7.2, 8),
+            new THREE.MeshStandardMaterial({ color: '#3a2414', roughness: 0.9 })
+        );
+        rope.position.set(-4.5, 7.8, -3.5);
+        scene.add(rope);
+
+        const lanternHousing = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.24, 0.3, 0.52, 6),
+            new THREE.MeshStandardMaterial({ color: '#2b241d', metalness: 0.75, roughness: 0.35 })
+        );
+        lanternHousing.position.set(-4.5, 4.2, -3.5);
+        scene.add(lanternHousing);
+
+        const lanternBulb = new THREE.Mesh(
+            new THREE.SphereGeometry(0.16, 12, 12),
+            new THREE.MeshBasicMaterial({ color: '#ffd27d' })
+        );
+        lanternBulb.position.set(-4.5, 4.18, -3.5);
+        scene.add(lanternBulb);
+
+        // Glowing skylight disc high above
+        const skyDisc = new THREE.Mesh(
+            new THREE.CircleGeometry(STUMP_RADIUS * 0.92, 36),
+            new THREE.MeshBasicMaterial({ color: '#a8f0b2', transparent: true, opacity: 0.42 })
+        );
+        skyDisc.rotation.x = Math.PI / 2;
+        skyDisc.position.y = STUMP_HEIGHT + 0.1;
+        scene.add(skyDisc);
+
+        // Volumetric-style translucent sunbeams slanting down through canopy
+        const rayMat = new THREE.MeshBasicMaterial({
+            color: '#e8ffd9',
+            transparent: true,
+            opacity: 0.075,
+            side: THREE.DoubleSide,
+            depthWrite: false
+        });
+        for (let r = 0; r < 4; r++) {
+            const ray = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 2.7, 11.4, 20, 1, true), rayMat);
+            ray.position.set(-2.0 + r * 1.85, 5.5, -1.4 + r * 1.0);
+            ray.rotation.z = 0.16;
+            ray.rotation.x = -0.06;
+            scene.add(ray);
+        }
+
+        // 4. Multi-level Climbing Ramps, Bridges & Treehouse Platforms (Gorilla Tag Parkour!)
+        addBoxPlatform(2.6, 0.25, 5.4, -5.8, 1.35, 1.2, -0.42, 0.15, 0, woodMat, 'wood');
+        addBoxPlatform(3.6, 0.32, 3.6, -6.2, 2.45, -2.8, 0, 0.2, 0, darkWoodMat, 'wood');
+        addBoxPlatform(2.4, 0.25, 5.6, -2.5, 3.6, -6.4, 0.35, -1.35, 0, woodMat, 'wood');
+        addBoxPlatform(4.8, 0.35, 3.4, 2.2, 4.65, -6.6, 0, -0.25, 0, darkWoodMat, 'wood');
+        addBoxPlatform(2.4, 0.28, 2.4, 6.4, 1.6, -2.5, 0, 0.4, 0, woodMat, 'wood');
+        addBoxPlatform(2.4, 0.28, 2.4, 6.8, 3.1, 1.2, 0, -0.3, 0, woodMat, 'wood');
+        addBoxPlatform(3.8, 0.24, 1.6, 4.6, 4.1, -3.5, 0.22, 0.65, 0, woodMat, 'wood');
+
+        // Central Tree Root / Branch Obstacles for quick hops
+        addBoxPlatform(1.5, 0.9, 1.5, -2.2, 0.45, 2.6, 0, 0.5, 0, darkWoodMat, 'wood');
+        addBoxPlatform(1.3, 1.4, 1.3, 2.8, 0.7, 2.4, 0, -0.4, 0, darkWoodMat, 'wood');
+
+        // 5. Room Terminal Computer ("ROOM 01 - STUMP")
+        buildComputerTerminal();
+
+        // 6. Interactive Cosmetic Board (Fur Color + Hats)
+        buildCosmeticBoard();
+
+        // 7. Live Gorilla Mirror Station
+        buildMirrorStation();
+
+        // 8. Floating Canopy Pollen Motes
+        buildPollenParticles();
+    }
+
+    // ==========================================
+    // 6. TERMINAL, COSMETIC BOARD & MIRROR AVATAR
+    // ==========================================
+    let mirrorGorillaGroup = null;
+    let mirrorFurMeshes = [];
+    let mirrorHatGroup = null;
+    let leftHandMesh = null;
+    let rightHandMesh = null;
+
+    function buildComputerTerminal() {
+        const group = new THREE.Group();
+        group.position.set(0, 0.22, -7.8);
+        scene.add(group);
+
+        // Wooden desk
+        addBoxPlatform(3.2, 1.0, 1.4, 0, 0.72, -7.8, 0, 0, 0, darkWoodMat, 'wood');
+
+        const brushedMetalMat = new THREE.MeshStandardMaterial({
+            color: '#b8b2a2',
+            roughness: 0.34,
+            metalness: 0.72
+        });
+
+        // Retro CRT Monitor with brushed metal chassis & base stand
+        const standBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.7), brushedMetalMat);
+        standBase.position.set(0, 1.04, 0.05);
+        standBase.castShadow = true;
+        group.add(standBase);
+
+        const standNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.18, 12), brushedMetalMat);
+        standNeck.position.set(0, 1.14, 0.05);
+        group.add(standNeck);
+
+        const casing = new THREE.Mesh(new THREE.BoxGeometry(1.74, 1.28, 1.02), brushedMetalMat);
+        casing.position.set(0, 1.76, 0);
+        casing.castShadow = true;
+        group.add(casing);
+
+        // Monitor Screen Canvas
+        const scrCanvas = document.createElement('canvas');
+        scrCanvas.width = 512;
+        scrCanvas.height = 384;
+        const ctx = scrCanvas.getContext('2d');
+        ctx.fillStyle = '#071c10';
+        ctx.fillRect(0, 0, 512, 384);
+
+        ctx.strokeStyle = '#22c55e';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(14, 14, 484, 356);
+
+        ctx.fillStyle = '#4ade80';
+        ctx.font = 'bold 34px monospace';
+        ctx.fillText('GORILLA OS v1.0', 36, 68);
+        ctx.fillStyle = '#86efac';
+        ctx.font = 'bold 28px monospace';
+        ctx.fillText('ROOM 01 - STUMP', 36, 125);
+        ctx.font = '22px monospace';
+        ctx.fillText('STATUS: ONLINE (1/1 ROOMS)', 36, 175);
+        ctx.fillText('PLAYERS IN STUMP: 1', 36, 215);
+        ctx.fillStyle = '#facc15';
+        ctx.fillText('TIP: SLAP GROUND & WALLS', 36, 275);
+        ctx.fillText('TO LAUNCH & CLIMB!', 36, 310);
+
+        const scrTex = new THREE.CanvasTexture(scrCanvas);
+        const screen = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.42, 1.0),
+            new THREE.MeshBasicMaterial({ map: scrTex })
+        );
+        screen.position.set(0, 1.76, 0.52);
+        group.add(screen);
+
+        // Glossy glass reflection overlay over CRT tube
+        const glassOverlay = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.44, 1.02),
+            new THREE.MeshStandardMaterial({
+                color: '#a8dadc',
+                transparent: true,
+                opacity: 0.11,
+                roughness: 0.08,
+                metalness: 0.85
+            })
+        );
+        glassOverlay.position.set(0, 1.76, 0.525);
+        group.add(glassOverlay);
+    }
+
+    function buildCosmeticBoard() {
+        const boardGroup = new THREE.Group();
+        boardGroup.position.set(-7.6, 1.65, 4.2);
+        boardGroup.rotation.y = Math.PI * 0.68;
+        scene.add(boardGroup);
+
+        // Wooden Backing Board with PBR texture & shadow
+        const backing = new THREE.Mesh(
+            new THREE.BoxGeometry(3.4, 2.2, 0.18),
+            darkWoodMat
+        );
+        backing.castShadow = true;
+        backing.receiveShadow = true;
+        boardGroup.add(backing);
+
+        // Header Sign Canvas
+        const signCanvas = document.createElement('canvas');
+        signCanvas.width = 512;
+        signCanvas.height = 128;
+        const sctx = signCanvas.getContext('2d');
+        sctx.fillStyle = '#29170b';
+        sctx.fillRect(0, 0, 512, 128);
+        sctx.fillStyle = '#fcd34d';
+        sctx.font = 'bold 42px sans-serif';
+        sctx.textAlign = 'center';
+        sctx.fillText('WARDROBE & FUR', 256, 56);
+        sctx.fillStyle = '#d6d3d1';
+        sctx.font = '24px sans-serif';
+        sctx.fillText('Slap buttons or press [F]!', 256, 98);
+
+        const signMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(3.1, 0.65),
+            new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(signCanvas) })
+        );
+        signMesh.position.set(0, 0.68, 0.1);
+        boardGroup.add(signMesh);
+
+        // 8 Fur Color 3D Buttons
+        FUR_COLORS.forEach((col, idx) => {
+            const row = Math.floor(idx / 4);
+            const c = idx % 4;
+            const btnMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.55, 0.36, 0.16),
+                new THREE.MeshStandardMaterial({ color: col.hex, roughness: 0.36, metalness: 0.08 })
+            );
+            btnMesh.position.set(-1.05 + c * 0.7, 0.12 - row * 0.48, 0.12);
+            btnMesh.castShadow = true;
+            boardGroup.add(btnMesh);
+
+            interactiveButtons.push({
+                mesh: btnMesh,
+                type: 'color',
+                value: col.hex,
+                label: col.name
+            });
+        });
+
+        // 5 Hat 3D Buttons along bottom row
+        HATS.forEach((hat, idx) => {
+            const btnMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.54, 0.34, 0.16),
+                new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.42, metalness: 0.15 })
+            );
+            btnMesh.position.set(-1.24 + idx * 0.62, -0.82, 0.12);
+            btnMesh.castShadow = true;
+            boardGroup.add(btnMesh);
+
+            interactiveButtons.push({
+                mesh: btnMesh,
+                type: 'hat',
+                value: hat.id,
+                label: hat.name
+            });
+        });
+    }
+
+    function buildMirrorStation() {
+        const station = new THREE.Group();
+        station.position.set(7.4, 0.2, 4.6);
+        station.rotation.y = -Math.PI * 0.68;
+        scene.add(station);
+
+        // Ornate wooden mirror frame
+        const frame = new THREE.Mesh(
+            new THREE.BoxGeometry(2.8, 3.2, 0.22),
+            darkWoodMat
+        );
+        frame.position.y = 1.6;
+        frame.castShadow = true;
+        station.add(frame);
+
+        // Reflective glass backing
+        const glass = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.4, 2.8),
+            new THREE.MeshStandardMaterial({
+                color: '#8ec5d6',
+                roughness: 0.1,
+                metalness: 0.82
+            })
+        );
+        glass.position.set(0, 1.6, 0.12);
+        station.add(glass);
+
+        // Stylized Gorilla Avatar inside the Mirror Frame (mirrors player cosmetics & head/hand motion!)
+        mirrorGorillaGroup = new THREE.Group();
+        mirrorGorillaGroup.position.set(0, 1.35, 0.45);
+        station.add(mirrorGorillaGroup);
+
+        const furMat = new THREE.MeshStandardMaterial({
+            color: state.furColor,
+            bumpMap: furBumpTex,
+            bumpScale: 0.018,
+            roughness: 0.86,
+            metalness: 0.02
+        });
+        const skinMat = new THREE.MeshStandardMaterial({
+            color: '#d4a381',
+            bumpMap: furBumpTex,
+            bumpScale: 0.008,
+            roughness: 0.68
+        });
+
+        // Gorilla Torso (Legless classic Gorilla Tag silhouette!)
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 0.72, 16), furMat);
+        torso.position.y = -0.25;
+        torso.castShadow = true;
+        mirrorGorillaGroup.add(torso);
+        mirrorFurMeshes.push(torso);
+
+        // Chest patch
+        const chest = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 14), skinMat);
+        chest.scale.set(0.95, 1.1, 0.45);
+        chest.position.set(0, -0.22, 0.22);
+        mirrorGorillaGroup.add(chest);
+
+        // Gorilla Head
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 0.32, 0);
+        mirrorGorillaGroup.add(headGroup);
+
+        const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 18), furMat);
+        headMesh.castShadow = true;
+        headGroup.add(headMesh);
+        mirrorFurMeshes.push(headMesh);
+
+        // Muzzle & Eyes
+        const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), skinMat);
+        muzzle.position.set(0, -0.05, 0.21);
+        muzzle.scale.set(1.1, 0.85, 0.8);
+        headGroup.add(muzzle);
+
+        const eyeMat = new THREE.MeshStandardMaterial({ color: '#111111', roughness: 0.15, metalness: 0.1 });
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 10), eyeMat);
+        eyeL.position.set(-0.09, 0.06, 0.24);
+        const eyeR = eyeL.clone();
+        eyeR.position.x = 0.09;
+        headGroup.add(eyeL, eyeR);
+
+        // Hat Mount
+        mirrorHatGroup = new THREE.Group();
+        mirrorHatGroup.position.set(0, 0.24, 0);
+        headGroup.add(mirrorHatGroup);
+
+        // Mirror Left & Right Gorilla Arms/Hands
+        const mHandL = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 14), furMat);
+        mHandL.position.set(-0.48, -0.15, 0.32);
+        mHandL.castShadow = true;
+        const mHandR = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 14), furMat);
+        mHandR.position.set(0.48, -0.15, 0.32);
+        mHandR.castShadow = true;
+        mirrorGorillaGroup.add(mHandL, mHandR);
+        mirrorFurMeshes.push(mHandL, mHandR);
+
+        mirrorGorillaGroup.userData = { headGroup, mHandL, mHandR };
+        updateCosmeticsVisuals();
+    }
+
+    function buildHatMesh(hatId) {
+        const g = new THREE.Group();
+        if (hatId === 'tophat') {
+            const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 16), new THREE.MeshStandardMaterial({ color: '#18181b' }));
+            const top = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.28, 16), new THREE.MeshStandardMaterial({ color: '#18181b' }));
+            top.position.y = 0.15;
+            const band = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.05, 16), new THREE.MeshStandardMaterial({ color: '#dc2626' }));
+            band.position.y = 0.05;
+            g.add(brim, top, band);
+        } else if (hatId === 'party') {
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.36, 16), new THREE.MeshStandardMaterial({ color: '#ec4899' }));
+            cone.position.y = 0.18;
+            const pom = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 10), new THREE.MeshStandardMaterial({ color: '#facc15' }));
+            pom.position.y = 0.37;
+            g.add(cone, pom);
+        } else if (hatId === 'crown') {
+            const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.18, 0.16, 8), new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.6, roughness: 0.25 }));
+            crown.position.y = 0.08;
+            g.add(crown);
+        } else if (hatId === 'propeller') {
+            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), new THREE.MeshStandardMaterial({ color: '#3b82f6' }));
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.02, 0.05), new THREE.MeshStandardMaterial({ color: '#ef4444' }));
+            blade.position.y = 0.24;
+            g.add(cap, blade);
+        }
+        return g;
+    }
+
+    function updateCosmeticsVisuals() {
+        // Update mirror gorilla fur
+        mirrorFurMeshes.forEach(m => {
+            if (m && m.material) m.material.color.set(state.furColor);
+        });
+        // Update player hands fur color
+        if (leftHandMesh) leftHandMesh.children[0].material.color.set(state.furColor);
+        if (rightHandMesh) rightHandMesh.children[0].material.color.set(state.furColor);
+
+        // Update mirror hat
+        if (mirrorHatGroup) {
+            while (mirrorHatGroup.children.length > 0) {
+                mirrorHatGroup.remove(mirrorHatGroup.children[0]);
+            }
+            const hatModel = buildHatMesh(state.hat);
+            mirrorHatGroup.add(hatModel);
+        }
+    }
+
+    // ==========================================
+    // 7. STYLIZED GORILLA HANDS & WEBXR CONTROLLERS
+    // ==========================================
+    function createGorillaHandVisual(isLeft) {
+        const handGroup = new THREE.Group();
+        const furMat = new THREE.MeshStandardMaterial({
+            color: state.furColor,
+            bumpMap: furBumpTex,
+            bumpScale: 0.018,
+            roughness: 0.84,
+            metalness: 0.02
+        });
+        const palmMat = new THREE.MeshStandardMaterial({
+            color: '#d4a381',
+            bumpMap: furBumpTex,
+            bumpScale: 0.008,
+            roughness: 0.68
+        });
+
+        // Forearm stump
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.26, 14), furMat);
+        arm.rotation.x = Math.PI * 0.5;
+        arm.position.z = 0.14;
+        arm.castShadow = true;
+        handGroup.add(arm);
+
+        // Chunky Gorilla Palm / Fist
+        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.15), furMat);
+        palm.castShadow = true;
+        handGroup.add(palm);
+
+        // Palm pad underneath
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.12), palmMat);
+        pad.position.y = -0.045;
+        handGroup.add(pad);
+
+        // 4 Knuckle Fingers
+        for (let f = 0; f < 4; f++) {
+            const finger = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.055, 0.07), furMat);
+            finger.position.set(-0.048 + f * 0.032, -0.02, -0.085);
+            finger.rotation.x = 0.35;
+            finger.castShadow = true;
+            handGroup.add(finger);
+        }
+
+        // Thumb
+        const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.045, 0.06), furMat);
+        thumb.position.set(isLeft ? 0.08 : -0.08, -0.02, -0.02);
+        thumb.castShadow = true;
+        handGroup.add(thumb);
+
+        return handGroup;
+    }
+
+    // Desktop Hand Meshes (attached to scene in world space so we can animate slaps cleanly)
+    leftHandMesh = createGorillaHandVisual(true);
+    rightHandMesh = createGorillaHandVisual(false);
+    scene.add(leftHandMesh);
+    scene.add(rightHandMesh);
+
+    // WebXR Controllers (0 & 1)
+    const xrController0 = renderer.xr.getController(0);
+    const xrController1 = renderer.xr.getController(1);
+    playerRig.add(xrController0);
+    playerRig.add(xrController1);
+
+    const xrHandModel0 = createGorillaHandVisual(true);
+    const xrHandModel1 = createGorillaHandVisual(false);
+    xrController0.add(xrHandModel0);
+    xrController1.add(xrHandModel1);
+
+    // ==========================================
+    // 8. GORILLA LOCOMOTION PHYSICS & COLLISIONS
+    // ==========================================
+    const HAND_RADIUS = 0.13;
+    const GRAVITY = -16.5;
+
+    /**
+     * Checks if a sphere at `worldPos` with `radius` intersects any world geometry.
+     * Returns { hit: boolean, normal: THREE.Vector3, penetration: number, surface: string }
+     */
+    function testSphereWorldCollision(worldPos, radius) {
+        let bestHit = null;
+
+        // 1. Check Floor (y = 0)
+        if (worldPos.y - radius < 0) {
+            bestHit = {
+                hit: true,
+                normal: new THREE.Vector3(0, 1, 0),
+                penetration: radius - worldPos.y,
+                surface: 'grass'
+            };
+        }
+
+        // 2. Check Outer Cylindrical Tree Stump Wall (radius = STUMP_RADIUS)
+        const radialDist = Math.hypot(worldPos.x, worldPos.z);
+        if (radialDist + radius > STUMP_RADIUS) {
+            const nx = -worldPos.x / (radialDist || 1);
+            const nz = -worldPos.z / (radialDist || 1);
+            const pen = (radialDist + radius) - STUMP_RADIUS;
+            if (!bestHit || pen > bestHit.penetration) {
+                bestHit = {
+                    hit: true,
+                    normal: new THREE.Vector3(nx, 0, nz),
+                    penetration: pen,
+                    surface: 'bark'
+                };
+            }
+        }
+
+        // 3. Check Oriented Bounding Boxes (Ramps, Platforms, Bark Ribs, Obstacles)
+        const localPt = new THREE.Vector3();
+        const clamped = new THREE.Vector3();
+        const localNormal = new THREE.Vector3();
+        const worldNormal = new THREE.Vector3();
+
+        for (let i = 0; i < colliders.length; i++) {
+            const col = colliders[i];
+            localPt.copy(worldPos).applyMatrix4(col.invMatrix);
+
+            clamped.x = Math.max(-col.halfSize.x, Math.min(col.halfSize.x, localPt.x));
+            clamped.y = Math.max(-col.halfSize.y, Math.min(col.halfSize.y, localPt.y));
+            clamped.z = Math.max(-col.halfSize.z, Math.min(col.halfSize.z, localPt.z));
+
+            const dx = localPt.x - clamped.x;
+            const dy = localPt.y - clamped.y;
+            const dz = localPt.z - clamped.z;
+            const distSq = dx * dx + dy * dy + dz * dz;
+
+            if (distSq < radius * radius) {
+                const dist = Math.sqrt(distSq);
+                let pen = radius - dist;
+
+                if (dist > 0.0001) {
+                    localNormal.set(dx / dist, dy / dist, dz / dist);
+                } else {
+                    // Inside box fallback: push out nearest face
+                    const ox = col.halfSize.x - Math.abs(localPt.x);
+                    const oy = col.halfSize.y - Math.abs(localPt.y);
+                    const oz = col.halfSize.z - Math.abs(localPt.z);
+                    if (ox < oy && ox < oz) {
+                        localNormal.set(Math.sign(localPt.x) || 1, 0, 0);
+                        pen = ox + radius;
+                    } else if (oy < oz) {
+                        localNormal.set(0, Math.sign(localPt.y) || 1, 0);
+                        pen = oy + radius;
+                    } else {
+                        localNormal.set(0, 0, Math.sign(localPt.z) || 1);
+                        pen = oz + radius;
+                    }
+                }
+
+                // Transform normal from local box space to world space
+                worldNormal.copy(localNormal).transformDirection(col.worldMatrix).normalize();
+
+                if (!bestHit || pen > bestHit.penetration) {
+                    bestHit = {
+                        hit: true,
+                        normal: worldNormal.clone(),
+                        penetration: pen,
+                        surface: col.surface
+                    };
+                }
+            }
+        }
+
+        return bestHit;
+    }
+
+    /**
+     * Checks if a hand slap hits one of the 3D Cosmetic Board buttons
+     */
+    function checkBoardButtonHit(handWorldPos) {
+        const btnPos = new THREE.Vector3();
+        for (let i = 0; i < interactiveButtons.length; i++) {
+            const btn = interactiveButtons[i];
+            btn.mesh.getWorldPosition(btnPos);
+            if (handWorldPos.distanceTo(btnPos) < 0.36) {
+                applyBoardSelection(btn);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function applyBoardSelection(btn) {
+        soundEngine.playButtonClick();
+        // Little physical button press animation
+        btn.mesh.position.z = 0.05;
+        setTimeout(() => { btn.mesh.position.z = 0.12; }, 140);
+
+        if (btn.type === 'color') {
+            state.furColor = btn.value;
+            showToast(`Fur Color: ${btn.label}`);
+        } else if (btn.type === 'hat') {
+            state.hat = btn.value;
+            showToast(`Equipped: ${btn.label}`);
+        }
+        updateCosmeticsVisuals();
+        syncModalButtonsUI();
+    }
+
+    /**
+     * Triggers a Desktop Hand Slap impulse based on where the player is aiming!
+     * - Looking down at floor/ramp: launches upward and forward like slapping the ground.
+     * - Looking at a wall/tree rib: pushes off the wall (allowing wall climbing & wall bouncing!).
+     */
+    function triggerDesktopSlap(handSide) {
+        if (!state.desktopActive && !state.isVR) return;
+        soundEngine.init();
+
+        const hand = handSide === 'left' ? state.leftHand : state.rightHand;
+        hand.slapAnim = 1.0;
+
+        // Check if looking directly at the Cosmetic Board first
+        const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+        const eyePos = camera.getWorldPosition(new THREE.Vector3());
+
+        // Ray-march up to 1.85m along camera look direction to find surface to slap
+        const probe = new THREE.Vector3();
+        let hitInfo = null;
+        let hitDist = 0;
+
+        for (let d = 0.25; d <= 1.9; d += 0.12) {
+            probe.copy(eyePos).addScaledVector(forward, d);
+
+            // Check 3D cosmetic buttons
+            if (checkBoardButtonHit(probe)) {
+                return;
+            }
+
+            const col = testSphereWorldCollision(probe, 0.22);
+            if (col && col.hit) {
+                hitInfo = col;
+                hitDist = d;
+                break;
+            }
+        }
+
+        // Also allow slapping ground directly beneath feet even if looking slightly horizontally
+        if (!hitInfo && state.grounded) {
+            hitInfo = {
+                hit: true,
+                normal: new THREE.Vector3(0, 1, 0),
+                surface: 'wood'
+            };
+        }
+
+        if (hitInfo) {
+            // Authentic Gorilla Tag impulse: push opposite to slap direction + along surface normal
+            const impulse = new THREE.Vector3();
+            // Upward & outward normal push
+            impulse.addScaledVector(hitInfo.normal, 5.6);
+            // Horizontal forward momentum in gaze direction
+            const flatForward = new THREE.Vector3(forward.x, 0, forward.z).normalize();
+            if (hitInfo.normal.y > 0.5) {
+                // Ground/ramp slap: propel forward & up!
+                impulse.addScaledVector(flatForward, 4.8);
+            } else {
+                // Wall slap: bounce away from wall & upward for Gorilla wall-climbing!
+                impulse.y += 4.6;
+                impulse.addScaledVector(flatForward, 2.1);
+            }
+
+            // Blend velocity cleanly for responsive chaining
+            state.playerVel.x = state.playerVel.x * 0.45 + impulse.x;
+            state.playerVel.z = state.playerVel.z * 0.45 + impulse.z;
+            state.playerVel.y = Math.max(state.playerVel.y * 0.35, 0) + impulse.y;
+            state.grounded = false;
+
+            soundEngine.playSlap(hitInfo.surface, 0.9);
+        }
+    }
+
+    function triggerTwoHandLaunch() {
+        triggerDesktopSlap('left');
+        setTimeout(() => triggerDesktopSlap('right'), 45);
+    }
+
+    // ==========================================
+    // 9. DESKTOP & MOBILE INPUT HANDLERS
+    // ==========================================
+    function resetPlayerToSpawn() {
+        state.playerPos.set(0, 1.35, 3.8);
+        state.playerVel.set(0, 0, 0);
+        state.grounded = false;
+        playerRig.position.copy(state.playerPos);
+        soundEngine.playResetWhoosh();
+        showToast('Reset to Stump Spawn');
+    }
+
+    document.addEventListener('keydown', (e) => {
+        state.keys[e.code] = true;
+        if (!state.desktopActive || state.isVR) return;
+
+        if (e.code === 'KeyQ') triggerDesktopSlap('left');
+        if (e.code === 'KeyE') triggerDesktopSlap('right');
+        if (e.code === 'Space') {
+            e.preventDefault();
+            triggerTwoHandLaunch();
+        }
+        if (e.code === 'KeyF') {
+            // Interact with cosmetic board if nearby
+            const eyePos = camera.getWorldPosition(new THREE.Vector3());
+            const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+            const probe = eyePos.clone().addScaledVector(forward, 1.5);
+            checkBoardButtonHit(probe);
+        }
+        if (e.code === 'KeyR') {
+            resetPlayerToSpawn();
+        }
+    });
+
+    document.addEventListener('keyup', (e) => {
+        state.keys[e.code] = false;
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+        if (!state.desktopActive || state.isVR) return;
+        soundEngine.init();
+
+        if (!state.pointerLocked && canvas.requestPointerLock) {
+            canvas.requestPointerLock();
+        }
+
+        if (e.button === 0) {
+            triggerDesktopSlap('left');
+        } else if (e.button === 2) {
+            triggerDesktopSlap('right');
+        }
+    });
+
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    document.addEventListener('pointerlockchange', () => {
+        state.pointerLocked = (document.pointerLockElement === canvas);
+        const ch = document.getElementById('crosshair');
+        if (state.pointerLocked) {
+            ch.classList.remove('hidden');
+        } else {
+            ch.classList.add('hidden');
+        }
+    });
+
+    document.addEventListener('mousemove', (e) => {
+        if (!state.desktopActive || state.isVR || !state.pointerLocked) return;
+        const sensitivity = 0.0023;
+        state.yaw -= e.movementX * sensitivity;
+        state.pitch -= e.movementY * sensitivity;
+        state.pitch = Math.max(-Math.PI * 0.46, Math.min(Math.PI * 0.46, state.pitch));
+    });
+
+    // Touch drag look support for mobile/tablet browsers
+    let lastTouchX = null;
+    let lastTouchY = null;
+    canvas.addEventListener('touchstart', (e) => {
+        if (!state.desktopActive || state.isVR) return;
+        soundEngine.init();
+        if (e.touches.length > 0) {
+            lastTouchX = e.touches[0].clientX;
+            lastTouchY = e.touches[0].clientY;
+        }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', (e) => {
+        if (!state.desktopActive || state.isVR || e.touches.length === 0) return;
+        const tx = e.touches[0].clientX;
+        const ty = e.touches[0].clientY;
+        if (lastTouchX !== null) {
+            state.yaw -= (tx - lastTouchX) * 0.005;
+            state.pitch -= (ty - lastTouchY) * 0.005;
+            state.pitch = Math.max(-Math.PI * 0.46, Math.min(Math.PI * 0.46, state.pitch));
+        }
+        lastTouchX = tx;
+        lastTouchY = ty;
+    }, { passive: true });
+
+    // Mobile buttons
+    document.getElementById('mob-left-slap').addEventListener('touchstart', (e) => { e.preventDefault(); triggerDesktopSlap('left'); });
+    document.getElementById('mob-right-slap').addEventListener('touchstart', (e) => { e.preventDefault(); triggerDesktopSlap('right'); });
+    document.getElementById('mob-jump-slap').addEventListener('touchstart', (e) => { e.preventDefault(); triggerTwoHandLaunch(); });
+    const mobFwd = document.getElementById('mob-forward');
+    mobFwd.addEventListener('touchstart', (e) => { e.preventDefault(); state.keys['KeyW'] = true; });
+    mobFwd.addEventListener('touchend', () => { state.keys['KeyW'] = false; });
+
+    // ==========================================
+    // 10. WEBXR VR SESSION MANAGEMENT
+    // ==========================================
+    const vrSupportBadge = document.getElementById('vr-support-badge');
+    const startVrBtn = document.getElementById('start-vr-btn');
+    const vrHudBtn = document.getElementById('vr-hud-btn');
+    const vrBtnSub = document.getElementById('vr-btn-sub');
+
+    let xrSupported = false;
+
+    async function checkXRSupport() {
+        if ('xr' in navigator) {
+            try {
+                xrSupported = await navigator.xr.isSessionSupported('immersive-vr');
+            } catch (err) {
+                xrSupported = false;
+            }
+        }
+        if (xrSupported) {
+            vrSupportBadge.textContent = 'WEBXR VR READY';
+            vrSupportBadge.className = 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-3 py-1 rounded-full text-xs font-bold mono-font';
+            startVrBtn.disabled = false;
+        } else {
+            vrSupportBadge.textContent = 'DESKTOP MODE READY';
+            vrSupportBadge.className = 'bg-amber-500/20 text-amber-300 border border-amber-500/40 px-3 py-1 rounded-full text-xs font-bold mono-font';
+            vrBtnSub.textContent = 'No VR Headset Detected';
+        }
+    }
+
+    async function enterVRSession() {
+        soundEngine.init();
+        if (!navigator.xr) {
+            showToast('WebXR not supported in this browser. Launching Desktop Sim!');
+            startDesktopMode();
+            return;
+        }
+        try {
+            const session = await navigator.xr.requestSession('immersive-vr', {
+                optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+            });
+            renderer.xr.setSession(session);
+            state.isVR = true;
+            state.desktopActive = false;
+            document.getElementById('welcome-modal').classList.add('hidden');
+            document.getElementById('desktop-hud').classList.add('hidden');
+            document.getElementById('desktop-controls-bar').classList.add('hidden');
+            // Hide desktop hands since XR controller hands are active
+            leftHandMesh.visible = false;
+            rightHandMesh.visible = false;
+
+            session.addEventListener('end', () => {
+                state.isVR = false;
+                leftHandMesh.visible = true;
+                rightHandMesh.visible = true;
+                document.getElementById('welcome-modal').classList.remove('hidden');
+            });
+        } catch (err) {
+            console.warn('Could not start VR session:', err);
+            showToast('VR Headset unavailable — starting Desktop Simulator!');
+            startDesktopMode();
+        }
+    }
+
+    function startDesktopMode() {
+        soundEngine.init();
+        state.desktopActive = true;
+        document.getElementById('welcome-modal').classList.add('hidden');
+        document.getElementById('desktop-hud').classList.remove('hidden');
+        document.getElementById('desktop-controls-bar').classList.remove('hidden');
+
+        if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+            document.getElementById('mobile-controls').classList.remove('hidden');
+        } else if (canvas.requestPointerLock) {
+            canvas.requestPointerLock();
+        }
+    }
+
+    startVrBtn.addEventListener('click', enterVRSession);
+    vrHudBtn.addEventListener('click', enterVRSession);
+    document.getElementById('start-desktop-btn').addEventListener('click', startDesktopMode);
+    document.getElementById('open-menu-btn').addEventListener('click', () => {
+        if (document.pointerLockElement) document.exitPointerLock();
+        document.getElementById('welcome-modal').classList.remove('hidden');
+    });
+
+    // ==========================================
+    // 11. UI COSMETIC SELECTORS & TOAST
+    // ==========================================
+    let toastTimer = null;
+    function showToast(msg) {
+        const box = document.getElementById('toast-box');
+        box.textContent = msg;
+        box.style.opacity = '1';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { box.style.opacity = '0'; }, 1800);
+    }
+
+    function buildModalCosmeticUI() {
+        const swatchContainer = document.getElementById('modal-color-swatches');
+        FUR_COLORS.forEach(col => {
+            const btn = document.createElement('button');
+            btn.className = 'w-8 h-8 rounded-full border-2 border-white/40 cursor-pointer transition-transform hover:scale-110';
+            btn.style.backgroundColor = col.hex;
+            btn.title = col.name;
+            btn.dataset.color = col.hex;
+            btn.addEventListener('click', () => {
+                soundEngine.init();
+                soundEngine.playButtonClick();
+                state.furColor = col.hex;
+                updateCosmeticsVisuals();
+                syncModalButtonsUI();
+            });
+            swatchContainer.appendChild(btn);
+        });
+
+        const hatContainer = document.getElementById('modal-hat-buttons');
+        HATS.forEach(hat => {
+            const btn = document.createElement('button');
+            btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border border-stone-600 bg-stone-800 hover:bg-stone-700 text-stone-200 cursor-pointer';
+            btn.textContent = hat.name;
+            btn.dataset.hat = hat.id;
+            btn.addEventListener('click', () => {
+                soundEngine.init();
+                soundEngine.playButtonClick();
+                state.hat = hat.id;
+                updateCosmeticsVisuals();
+                syncModalButtonsUI();
+            });
+            hatContainer.appendChild(btn);
+        });
+
+        syncModalButtonsUI();
+    }
+
+    function syncModalButtonsUI() {
+        document.querySelectorAll('#modal-color-swatches button').forEach(b => {
+            if (b.dataset.color === state.furColor) {
+                b.classList.add('ring-4', 'ring-amber-400', 'scale-110');
+            } else {
+                b.classList.remove('ring-4', 'ring-amber-400', 'scale-110');
+            }
+        });
+        document.querySelectorAll('#modal-hat-buttons button').forEach(b => {
+            if (b.dataset.hat === state.hat) {
+                b.classList.add('bg-amber-600', 'border-amber-300', 'text-white');
+                b.classList.remove('bg-stone-800', 'text-stone-200');
+            } else {
+                b.classList.remove('bg-amber-600', 'border-amber-300', 'text-white');
+                b.classList.add('bg-stone-800', 'text-stone-200');
+            }
+        });
+    }
+
+    // ==========================================
+    // 12. MAIN PHYSICS & RENDER LOOP
+    // ==========================================
+    const clock = new THREE.Clock();
+    const speedReadout = document.getElementById('speed-readout');
+
+    function updateVRHandPhysics(controller, handState, dt) {
+        if (!controller) return;
+        handState.contactCooldown = Math.max(0, handState.contactCooldown - dt);
+
+        // Get current world position of XR controller
+        controller.getWorldPosition(handState.worldPos);
+
+        if (handState.prevWorldPos.lengthSq() === 0) {
+            handState.prevWorldPos.copy(handState.worldPos);
+        }
+
+        // Compute hand velocity relative to the player rig (so moving rig doesn't create infinite feedback)
+        const rawDelta = new THREE.Vector3().subVectors(handState.worldPos, handState.prevWorldPos);
+        const rigDelta = state.playerVel.clone().multiplyScalar(dt);
+        const handRelVel = rawDelta.sub(rigDelta).divideScalar(Math.max(dt, 0.001));
+        handState.vel.lerp(handRelVel, 0.65);
+
+        // Check collision between XR hand sphere and world geometry
+        const hit = testSphereWorldCollision(handState.worldPos, HAND_RADIUS);
+        if (hit && hit.hit) {
+            checkBoardButtonHit(handState.worldPos);
+
+            // Relative speed into the surface
+            const speedIntoSurface = -handState.vel.dot(hit.normal);
+            if (speedIntoSurface > 0.45 && handState.contactCooldown <= 0) {
+                // Gorilla Tag style hand push impulse: opposite of hand velocity!
+                const pushVec = handState.vel.clone().multiplyScalar(-1.32);
+                // Ensure outward normal component so slapping down launches upward
+                const outward = Math.max(speedIntoSurface * 1.25, 2.2);
+                pushVec.addScaledVector(hit.normal, outward * 0.45);
+
+                // Clamp maximum single slap velocity
+                if (pushVec.length() > 14.5) pushVec.setLength(14.5);
+
+                state.playerVel.copy(pushVec);
+                state.grounded = false;
+                handState.contactCooldown = 0.14;
+
+                soundEngine.playSlap(hit.surface, Math.min(1.2, speedIntoSurface / 5.5));
+            }
+        }
+
+        handState.prevWorldPos.copy(handState.worldPos);
+    }
+
+    function updateDesktopStepAndHands(dt) {
+        // Update Camera orientation from yaw/pitch
+        const euler = new THREE.Euler(state.pitch, state.yaw, 0, 'YXZ');
+        camera.quaternion.setFromEuler(euler);
+        camera.position.set(0, state.playerEyeHeight, 0);
+
+        // Gentle WASD ground shuffle (slow compared to Gorilla arm slapping, just like walking/leaning!)
+        const forward = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+        const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+        const moveDir = new THREE.Vector3();
+
+        if (state.keys['KeyW'] || state.keys['ArrowUp']) moveDir.add(forward);
+        if (state.keys['KeyS'] || state.keys['ArrowDown']) moveDir.sub(forward);
+        if (state.keys['KeyD'] || state.keys['ArrowRight']) moveDir.add(right);
+        if (state.keys['KeyA'] || state.keys['ArrowLeft']) moveDir.sub(right);
+
+        if (moveDir.lengthSq() > 0) {
+            moveDir.normalize();
+            const walkAccel = state.grounded ? 18.0 : 5.5;
+            state.playerVel.x += moveDir.x * walkAccel * dt;
+            state.playerVel.z += moveDir.z * walkAccel * dt;
+        }
+
+        // Animate first-person stylized Gorilla hands in front of camera
+        state.leftHand.slapAnim = Math.max(0, state.leftHand.slapAnim - dt * 5.2);
+        state.rightHand.slapAnim = Math.max(0, state.rightHand.slapAnim - dt * 5.2);
+
+        const camWorldPos = camera.getWorldPosition(new THREE.Vector3());
+        const lSwing = Math.sin(state.leftHand.slapAnim * Math.PI);
+        const rSwing = Math.sin(state.rightHand.slapAnim * Math.PI);
+
+        const leftOffset = new THREE.Vector3(-0.34, -0.34 - lSwing * 0.24, -0.52 - lSwing * 0.38).applyQuaternion(camera.quaternion);
+        const rightOffset = new THREE.Vector3(0.34, -0.34 - rSwing * 0.24, -0.52 - rSwing * 0.38).applyQuaternion(camera.quaternion);
+
+        leftHandMesh.position.copy(camWorldPos).add(leftOffset);
+        leftHandMesh.quaternion.copy(camera.quaternion);
+        leftHandMesh.rotateX(-0.25 - lSwing * 0.85);
+
+        rightHandMesh.position.copy(camWorldPos).add(rightOffset);
+        rightHandMesh.quaternion.copy(camera.quaternion);
+        rightHandMesh.rotateX(-0.25 - rSwing * 0.85);
+    }
+
+    function stepPlayerBodyPhysics(dt) {
+        // Apply Gravity
+        state.playerVel.y += GRAVITY * dt;
+
+        // Air & Ground friction damping
+        const damping = state.grounded ? Math.pow(0.06, dt) : Math.pow(0.68, dt);
+        state.playerVel.x *= damping;
+        state.playerVel.z *= damping;
+
+        // Integrate Position
+        state.playerPos.addScaledVector(state.playerVel, dt);
+        state.grounded = false;
+
+        // Solve Body Sphere Collisions (feet/torso capsule approximation at lower & upper sphere)
+        const lowerCenter = state.playerPos.clone().add(new THREE.Vector3(0, state.playerRadius, 0));
+        const upperCenter = state.playerPos.clone().add(new THREE.Vector3(0, 1.15, 0));
+
+        [lowerCenter, upperCenter].forEach((spherePt, idx) => {
+            const hit = testSphereWorldCollision(spherePt, state.playerRadius);
+            if (hit && hit.hit) {
+                state.playerPos.addScaledVector(hit.normal, hit.penetration);
+                const vn = state.playerVel.dot(hit.normal);
+                if (vn < 0) {
+                    state.playerVel.addScaledVector(hit.normal, -vn);
+                }
+                if (hit.normal.y > 0.55 && idx === 0) {
+                    state.grounded = true;
+                }
+            }
+        });
+
+        // Safety Respawn inside Stump if ever pushed out of bounds
+        if (state.playerPos.y < -2.0 || Math.hypot(state.playerPos.x, state.playerPos.z) > STUMP_RADIUS + 2.0) {
+            state.playerPos.set(0, 2.0, 3.5);
+            state.playerVel.set(0, 0, 0);
+        }
+
+        // Apply updated physics position to Player Rig
+        playerRig.position.copy(state.playerPos);
+
+        // Update Wind Rush Audio & HUD Readout
+        const totalSpeed = state.playerVel.length();
+        soundEngine.updateWind(totalSpeed);
+
+        if (!state.isVR && speedReadout) {
+            speedReadout.textContent = `SPEED: ${totalSpeed.toFixed(1)} m/s | GROUND: ${state.grounded ? 'YES' : 'AIR'}`;
+        }
+    }
+
+    function updateMirrorAvatar(time) {
+        if (!mirrorGorillaGroup) return;
+        const { headGroup, mHandL, mHandR } = mirrorGorillaGroup.userData;
+        // Subtle idle breathing + mirror head pitch/yaw driven by player gaze when in desktop mode
+        mirrorGorillaGroup.position.y = 1.35 + Math.sin(time * 2.4) * 0.03;
+        if (state.desktopActive && !state.isVR) {
+            headGroup.rotation.y = THREE.MathUtils.lerp(headGroup.rotation.y, Math.sin(state.yaw) * 0.45, 0.12);
+            headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, THREE.MathUtils.clamp(state.pitch * 0.5, -0.35, 0.35), 0.12);
+        } else {
+            headGroup.rotation.y = Math.sin(time * 0.9) * 0.25;
+            headGroup.rotation.x = Math.cos(time * 1.2) * 0.08;
+        }
+
+        // Spin propeller if equipped
+        if (state.hat === 'propeller' && mirrorHatGroup.children[0]) {
+            const blade = mirrorHatGroup.children[0].children[1];
+            if (blade) blade.rotation.y = time * 14;
+        }
+
+        // Mirror hand slap animation
+        mHandL.position.z = 0.32 + Math.sin(state.leftHand.slapAnim * Math.PI) * 0.25;
+        mHandR.position.z = 0.32 + Math.sin(state.rightHand.slapAnim * Math.PI) * 0.25;
+    }
+
+    function updatePollenParticles(time) {
+        if (!pollenPoints || !pollenBasePositions) return;
+        const attr = pollenPoints.geometry.attributes.position;
+        for (let i = 0; i < attr.count; i++) {
+            const bx = pollenBasePositions[i * 3];
+            const by = pollenBasePositions[i * 3 + 1];
+            const bz = pollenBasePositions[i * 3 + 2];
+            attr.array[i * 3] = bx + Math.sin(time * 0.65 + i) * 0.22;
+            attr.array[i * 3 + 1] = by + Math.cos(time * 0.5 + i * 0.7) * 0.18;
+            attr.array[i * 3 + 2] = bz + Math.sin(time * 0.58 + i * 1.3) * 0.22;
+        }
+        attr.needsUpdate = true;
+    }
+
+    // Window resize handling
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Main XR-compatible animation loop
+    function animate() {
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.getElapsedTime();
+
+        if (state.isVR) {
+            updateVRHandPhysics(xrController0, state.leftHand, dt);
+            updateVRHandPhysics(xrController1, state.rightHand, dt);
+            stepPlayerBodyPhysics(dt);
+        } else {
+            updateDesktopStepAndHands(dt);
+            stepPlayerBodyPhysics(dt);
+        }
+
+        updateMirrorAvatar(elapsed);
+        updatePollenParticles(elapsed);
+        renderer.render(scene, camera);
+    }
+
+    // Initialize everything on window load
+    window.onload = function () {
+        buildStumpRoom();
+        buildModalCosmeticUI();
+        checkXRSupport();
+        renderer.setAnimationLoop(animate);
+    };
+    </script>
+</body>
+</html>
